@@ -11,13 +11,14 @@ pub fn get_input(day: u32, test: bool) -> String {
 
 /// Binary Heap
 /// Efficient sorted array
-struct BinaryHeap {
-    data: Vec<i32>,
-    cmp: fn(i32, i32) -> bool,
+/// Implements a min-heap relative to the ordering induced by `cmp`
+struct BinaryHeap<T: Copy + Ord> {
+    data: Vec<T>,
+    cmp: fn(T, T) -> bool,
 }
 
-impl BinaryHeap {
-    fn new(cmp: fn(i32, i32) -> bool) -> Self {
+impl<T: Copy + Ord> BinaryHeap<T> {
+    fn new(cmp: fn(T, T) -> bool) -> Self {
         BinaryHeap {
             data: Vec::new(),
             cmp,
@@ -35,29 +36,32 @@ impl BinaryHeap {
             cmp: |x, y| x > y,
         }
     }
-    fn insert(&mut self, x: i32) -> () {
+    fn insert(&mut self, x: T) -> () {
         self.data.push(x);
         self.bubble_up();
+    }
+    fn parent_id(&self, id: usize) -> usize {
+        id.saturating_sub(1) / 2
     }
     fn bubble_up(&mut self) {
         let mut id = self.data.len() - 1;
         if id == 0 {
             return;
         }
-        let mut parent_id = (id - 1) / 2;
+        let mut parent_id = self.parent_id(id);
         while (self.cmp)(self.data[id], self.data[parent_id]) {
             self.swap(id, parent_id);
             id = parent_id;
-            parent_id = id / 2;
+            parent_id = self.parent_id(id);
         }
     }
     /// Returns the first element of the heap without popping it
-    fn peek(&self) -> Option<&i32> {
+    fn peek(&self) -> Option<&T> {
         self.data.get(0)
     }
     /// Pops the minimal element in the heap (None if empty)
     /// moves the last element in the array to the front, then heapifies
-    fn pop(&mut self) -> Option<i32> {
+    fn pop(&mut self) -> Option<T> {
         if let Some(last) = self.data.pop() {
             if self.data.len() == 0 {
                 return Some(last);
@@ -100,10 +104,7 @@ impl BinaryHeap {
             }
             // find swap node
             let next = if (self.cmp)(lchild, rchild) { lid } else { rid };
-            dbg!(&self.data);
-            dbg!(next);
             self.swap(id, next);
-            dbg!(&self.data);
             self.heapify_helper(next);
         }
     }
@@ -117,27 +118,32 @@ impl BinaryHeap {
     }
 }
 
-pub struct TopK {
+pub struct TopK<T: Copy + Ord> {
     k: usize,
-    heap: BinaryHeap,
+    heap: BinaryHeap<T>,
+    cmp: fn(T, T) -> bool,
 }
 
-impl TopK {
-    fn new(k: usize) -> TopK {
+impl<T: Copy + Ord> TopK<T> {
+    pub fn new(k: usize, cmp: fn(T, T) -> bool) -> TopK<T> {
         Self {
             k,
-            heap: BinaryHeap::min_heap(),
+            heap: BinaryHeap::new(cmp),
+            cmp,
         }
     }
-    fn push(&mut self, x: i32) -> () {
+    pub fn push(&mut self, x: T) -> () {
+        if self.k == 0 {
+            return;
+        }
         if self.heap.size() < self.k {
             self.heap.insert(x)
-        } else if self.heap.data[0] < x {
+        } else if (self.cmp)(self.heap.data[0], x) {
             self.heap.pop();
             self.heap.insert(x);
         }
     }
-    fn into_data(&mut self) -> Vec<i32> {
+    pub fn into_data(&mut self) -> Vec<T> {
         std::iter::from_fn(|| self.heap.pop()).collect()
     }
 }
@@ -199,7 +205,7 @@ mod tests {
     #[test]
     fn topk_test() {
         let k = 3;
-        let mut topk = TopK::new(k);
+        let mut topk = TopK::new(k, |x, y| x < y);
         topk.push(1);
         topk.push(3);
         topk.push(2);
@@ -208,5 +214,116 @@ mod tests {
         topk.push(4);
 
         assert_eq!(topk.into_data(), vec![3, 4, 5]);
+    }
+
+    #[test]
+    fn topk_pairs() {
+        let k = 3;
+
+        let mut topk = TopK::new(k, |(_, x), (_, y)| x < y);
+        topk.push(('a', 1));
+        topk.push(('b', 3));
+        topk.push(('c', 2));
+        topk.push(('d', 1));
+        topk.push(('e', 5));
+        topk.push(('f', 4));
+
+        assert_eq!(topk.into_data(), vec![('b', 3), ('f', 4), ('e', 5)]);
+    }
+
+    /// Pushes every item into a fresh TopK and drains it
+    fn run_topk<T: Copy + Ord>(k: usize, cmp: fn(T, T) -> bool, items: &[T]) -> Vec<T> {
+        let mut topk = TopK::new(k, cmp);
+        for &x in items {
+            topk.push(x);
+        }
+        topk.into_data()
+    }
+
+    #[test]
+    fn topk_empty() {
+        assert_eq!(run_topk::<i32>(3, |x, y| x < y, &[]), vec![]);
+    }
+
+    #[test]
+    fn topk_zero_k() {
+        assert_eq!(run_topk(0, |x, y| x < y, &[1, 2, 3]), vec![]);
+    }
+
+    #[test]
+    fn topk_k_is_one() {
+        assert_eq!(run_topk(1, |x, y| x < y, &[2, 7, 1, 5]), vec![7]);
+    }
+
+    #[test]
+    fn topk_fewer_items_than_k() {
+        assert_eq!(run_topk(5, |x, y| x < y, &[3, 1, 2]), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn topk_keeps_duplicates() {
+        assert_eq!(
+            run_topk(3, |x, y| x < y, &[5, 1, 5, 2, 5, 4]),
+            vec![5, 5, 5]
+        );
+    }
+
+    #[test]
+    fn topk_input_order_does_not_matter() {
+        let ascending: Vec<i32> = (0..20).collect();
+        let descending: Vec<i32> = (0..20).rev().collect();
+        let expected = vec![16, 17, 18, 19];
+        assert_eq!(run_topk(4, |x, y| x < y, &ascending), expected);
+        assert_eq!(run_topk(4, |x, y| x < y, &descending), expected);
+    }
+
+    #[test]
+    fn topk_into_data_drains() {
+        let mut topk = TopK::new(2, |x, y| x < y);
+        topk.push(1);
+        topk.push(2);
+        assert_eq!(topk.into_data(), vec![1, 2]);
+        assert_eq!(topk.into_data(), vec![]);
+        topk.push(3);
+        assert_eq!(topk.into_data(), vec![3]);
+    }
+
+    /// With a reversed `cmp`, keeps the k smallest, largest first
+    #[test]
+    fn topk_reversed_cmp() {
+        assert_eq!(run_topk(3, |x, y| y < x, &[5, 1, 4, 2, 3]), vec![3, 2, 1]);
+    }
+
+    /// `cmp` disagrees with the tuple's own `Ord`, and must win
+    #[test]
+    fn topk_cmp_overrides_ord() {
+        let items = [('z', 1), ('y', 2), ('b', 3), ('a', 4)];
+        assert_eq!(
+            run_topk(2, |(_, x), (_, y)| x < y, &items),
+            vec![('b', 3), ('a', 4)]
+        );
+    }
+
+    /// Compares against sorting, on pseudo-random inputs of varying sizes
+    #[test]
+    fn topk_matches_sort() {
+        let mut state: u32 = 1;
+        for len in 0..60 {
+            let items: Vec<u32> = (0..len)
+                .map(|_| {
+                    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                    (state >> 16) % 100
+                })
+                .collect();
+            let mut sorted = items.clone();
+            sorted.sort();
+            for k in 1..=len {
+                assert_eq!(
+                    run_topk(k, |x, y| x < y, &items),
+                    sorted[len - k..],
+                    "k = {k}, items = {items:?}"
+                );
+            }
+        }
     }
 }
