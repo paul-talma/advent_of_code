@@ -105,6 +105,12 @@ def fetch_aoc_input(year, day):
 
 
 def make_script(year, day, dir_path):
+    if year >= 2026:
+        filepath = Path(str(year)) / 'src' / 'bin' / f'day{day:02d}.rs'
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+        if not filepath.exists():
+            filepath.write_text('fn main() {}\n')
+        return
     filename = f'day{day}.py'
     filepath = Path(dir_path) / Path(filename)
     filepath.touch()
