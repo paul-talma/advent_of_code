@@ -1,5 +1,6 @@
-use aoc2026::{TopK, get_input};
+use aoc2026::TopK;
 use std::collections::HashMap;
+use utils::get_input;
 
 // build count map
 // insert into top-k min-heap

@@ -1,14 +1,3 @@
-use std::fs;
-
-pub fn get_input(day: u32, test: bool) -> String {
-    let input = fs::read_to_string(format!(
-        "./day{day:02}/{}.txt",
-        if test { "test" } else { "input" }
-    ))
-    .expect("couldn't read file");
-    input
-}
-
 /// Binary Heap
 /// Efficient sorted array
 /// Implements a min-heap relative to the ordering induced by `cmp`

@@ -1,0 +1,12 @@
+[package]
+name = "aoc2026-prela"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+prela = { path = "../../../prela/rust" }
+utils = { path = "../utils" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
